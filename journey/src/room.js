@@ -195,7 +195,7 @@ float shade(vec3 p,vec3 l){ float s=seg(p,l,vec3(tbl.x-tbl.z,.31,tbl.y-tbl.w),ve
 float edge(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 float contact(vec3 p){ float a=smoothstep(.0,.30,edge(p.xz,tbl.xy,tbl.zw)+.12); a=mix(a,1.,.45); a*=mix(.45,1.,smoothstep(.10,.42,length(p.xz-cat.xz))); a*=mix(.5,1.,smoothstep(.02,.30,edge(p.xz,lamp.xz,vec2(.2)))); for(int i=-1;i<2;i+=2) a*=mix(.6,1.,smoothstep(.20,.42,length(p.xz-vec2(tbl.x+float(i)*(tbl.z+.36),tbl.y)))); return a*mix(.55,1.,smoothstep(0.,.5,p.z-ZB)); }
 vec2 onPrint(vec3 p){ return vec2(p.x/pr.x+.5,(p.y-pr.z)/pr.y+.5); }
-vec3 blur(vec2 u,float l){ vec3 c=vec3(0.); float s=0.; for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3)-1.,float(i/3)-1.); vec2 q=u+o*exp2(l)*vec2(.0011*pr.y/pr.x*1.78,.0018)*.8; float m=smoothstep(-.09,.03,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); c+=textureLod(hang,clamp(q,.01,.99),l).rgb*m; s+=1.; } return c/s; }
+vec3 blur(vec2 u,float l){ vec3 c=vec3(0.); float s=0.; for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3)-1.,float(i/3)-1.); vec2 q=u+o*exp2(l)*vec2(.0011*pr.y/pr.x*1.78,.0018)*.8; float m=smoothstep(-.09,.03,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); c+=textureLod(hang,clamp(q,.01,.99+1.),l).rgb*m; s+=1.; } return c/s; }
 // light on a surface
 bool smoothLight=false;
 vec3 lit(vec3 p,vec3 n,out float moon){
@@ -300,7 +300,7 @@ void main(){
   if(glass){ vec2 u=gl_FragCoord.xy/res, w=(vec2(vn(p.xz*7.),vn(p.xz*7.+9.))-.5)*.0035; vec3 m0=vec3(0.); u+=w; m0=(textureLod(mirror,u,0.).rgb*2.+textureLod(mirror,u+vec2(.0012,0.),0.).rgb+textureLod(mirror,u-vec2(.0012,0.),0.).rgb+textureLod(mirror,u+vec2(0.,.0016),0.).rgb)*.2; float fr=.40+.55*pow(1.-max(-v.y,0.),3.); vec2 ed=tbl.zw-abs(p.xz-tbl.xy); float rim=smoothstep(.010,.004,min(ed.x,ed.y)); c=mix(c,m0,fr*(1.-.4*rim))+vec3(.10,.07,.05)*rim; vec3 hd=reflect(v,n); c+=vec3(1.,.62,.28)*pow(max(dot(hd,normalize(lamp-p)),0.),220.)*.8*dusk.x; }
   else if(gloss>.02){ vec3 r=reflect(v,n); float fr=gloss*(.10+.90*pow(1.-max(dot(-v,n),0.),3.)); vec3 q=vec3(.05,.06,.10);
     if(r.z<-.01){ float zt=p.z>ZD+.02?ZD:0.; vec3 h=p+r*((zt-p.z)/r.z); h.x+=.02*(vn(p.xz*vec2(40.,8.))-.5); if(zt>1.){ if(abs(h.x)>open*Wd*.955+.02){ q=abs(h.x)<2.*Wd&&h.y>.36&&h.y<2.7?vec3(.95,.62,.30)*.75:vec3(.10,.09,.12); } else { h=p+r*(-p.z/r.z); vec2 u=onPrint(h); q=max(u.x,1.-u.x)<1.&&max(u.y,1.-u.y)<1.?textureLod(hang,u,3.5).rgb*.8:vec3(.20,.13,.08); } }
-      else { vec2 u=onPrint(h); if(max(u.x,1.-u.x)<1.&&max(u.y,1.-u.y)<1.) q=textureLod(hang,u,3.).rgb*.95; else { q=vec3(.20,.14,.095); if(p.z>ZB){ vec3 b=p+r*((ZB-p.z)/r.z); q=mix(q,vec3(.45,.60,.85),smoothstep(win.z,win.z-.08,length(b.xy-win.xy))); } } } }
+      else { vec2 u=onPrint(h); if(max(u.x,1.-u.x)<1.&&max(u.y,1.-u.y)<1.) q=textureLod(hang,u,4.).rgb*.95; else { q=vec3(.20,.14,.095); if(p.z>ZB){ vec3 b=p+r*((ZB-p.z)/r.z); q=mix(q,vec3(.45,.60,.85),smoothstep(win.z,win.z-.08,length(b.xy-win.xy))); } } } }
     else if(p.z<ZD) q=mix(vec3(.10,.07,.055),vec3(.30,.20,.12),smoothstep(-.2,.7,r.y));
     vec3 d=normalize(lamp-p); q+=p.z<ZD?dusk.x*vec3(1.4,.8,.35)*pow(max(dot(r,d),0.),40.):vec3(0.); c=mix(c,q,clamp(fr,0.,.8)); }
   // dust in the moonbeam
@@ -322,9 +322,15 @@ void main(){ vec3 n=normalize(vN), v=normalize(vW-eye); if(dot(n,v)>0.) n=-n; fl
 // outlines, lamp haze, steam
 // a flat outline cut into a fine grid, so it can curl
 function subdivide(geo) { const p = geo.attributes.position, ix = geo.index.array, hull = []; const P = [], out = []; for (let i = 0; i < p.count; i++) hull.push([p.getX(i), p.getY(i)]); const rings = 2, at = (i, r) => [hull[i][0] * r, .05 + (hull[i][1] - .05) * r], n = hull.length; for (let i = 0; i < n; i++) for (let r = 0; r < rings; r++) { const a = at(i, r / rings), b = at((i + 1) % n, r / rings), c = at((i + 1) % n, (r + 1) / rings), d = at(i, (r + 1) / rings); for (const q of [a, b, c, a, c, d]) out.push(q[0], q[1], 0); } return new THREE.Float32BufferAttribute(out, 3); }
+const grade = /* glsl */ `uniform sampler2D g0,g1; uniform vec2 px; uniform float sub,wide,wt,k,night; uniform vec4 gl[3]; uniform vec4 cup; uniform float asp; varying vec2 vUv;
+vec3 grade(vec3 c){      // lamp haze, steam, darker corners
+  float on=1.-smoothstep(.62,.97,k); for(int i=0;i<3;i++){ vec2 q=(vUv-gl[i].xy)*vec2(asp,1.); float r=length(q)/max(gl[i].z,1e-3); c+=(1.-c)*vec3(1.,.56,.22)*gl[i].w*(exp(-r*r*1.1)*.34+.10/(1.+r*r*1.6))*on; }
+  if(cup.w>0.){ vec2 q=(vUv-cup.xy)*vec2(asp,1.)/cup.z; if(q.y>0.&&q.y<1.&&abs(q.x)<.6){ float x=q.x+.10*sin(q.y*7.-wt*1.3)*q.y+.16*(vn(vec2(q.y*3.-wt*.5,wt*.12))-.5)*q.y*2.; float s=smoothstep(.10+.10*q.y,0.,abs(x))*smoothstep(0.,.12,q.y)*smoothstep(1.,.25,q.y)*(.5+.6*vn(vec2(x*9.,q.y*6.-wt*.9))); c+=(1.-c)*vec3(.92,.90,.92)*s*.42*cup.w; } }
+  vec2 v=(vUv-.5)*vec2(min(asp,1.4),1.); c*=1.-.27*night*smoothstep(.25,.95,length(v));
+  return c; }
+`;
 const comp = /* glsl */ `${common}
-uniform sampler2D g0,g1; uniform vec2 px; uniform float sub,wide,wt,k,night; uniform vec4 gl[3]; uniform vec4 cup; uniform float asp; varying vec2 vUv;
-vec4 G(vec2 o){ return texture2D(g1,(vUv+o*px*wide)*sub); }
+${grade}vec4 G(vec2 o){ return texture2D(g1,(vUv+o*px*wide)*sub); }
 void main(){
   vec2 u=vUv*sub; vec3 c=texture2D(g0,u).rgb;
   vec4 m=G(vec2(0.)), a=G(vec2(.5,.5)), b=G(vec2(-.5,-.5)), d=G(vec2(.5,-.5)), e=G(vec2(-.5,.5));
@@ -332,10 +338,22 @@ void main(){
   float l=max(max(smoothstep(.02,.07,dz),smoothstep(.25,.6,dn)),smoothstep(.02,.09,di)); bool art=m.z>=17.&&m.z<17.6; l*=mix(.86,.42,smoothstep(3.,9.,z)); if(art) l*=1.-smoothstep(.85,1.,k);
   float sf=smoothstep(27.,45.,max(max(m.z,max(a.z,b.z)),max(d.z,e.z))); l*=1.-.86*sf;
   c=mix(c,vec3(.055,.045,.06),l);
-  float on=1.-smoothstep(.62,.97,k); for(int i=0;i<3;i++){ vec2 q=(vUv-gl[i].xy)*vec2(asp,1.); float r=length(q)/max(gl[i].z,1e-3); c+=(1.-c)*vec3(1.,.56,.22)*gl[i].w*(exp(-r*r*1.1)*.34+.10/(1.+r*r*1.6))*on; }
-  if(cup.w>0.){ vec2 q=(vUv-cup.xy)*vec2(asp,1.)/cup.z; if(q.y>0.&&q.y<1.&&abs(q.x)<.6){ float x=q.x+.10*sin(q.y*7.-wt*1.3)*q.y+.16*(vn(vec2(q.y*3.-wt*.5,wt*.12))-.5)*q.y*2.; float s=smoothstep(.10+.10*q.y,0.,abs(x))*smoothstep(0.,.12,q.y)*smoothstep(1.,.25,q.y)*(.5+.6*vn(vec2(x*9.,q.y*6.-wt*.9))); c+=(1.-c)*vec3(.92,.90,.92)*s*.42*cup.w; } }
-  vec2 v=(vUv-.5)*vec2(min(asp,1.4),1.); c*=1.-.27*night*smoothstep(.25,.95,length(v));
+  c=grade(c);
   gl_FragColor=vec4(c,1.);
+}`;
+
+// The room is drawn a little small and steadied over several frames, which would blur the fine engraving. So the print is laid in last, at the screen's own
+// sharpness: every dot looks up where its ray meets the wall, wherever nothing stands in front of it.
+const crispF = /* glsl */ `${common}
+${grade}
+uniform sampler2D hang,full; uniform float sharp,tanH; uniform mat4 here; uniform vec4 pr;
+void main(){
+  vec3 d=mat3(here)*vec3((vUv*2.-1.)*vec2(tanH*asp,tanH),-1.), o=here[3].xyz; float s=-o.z/d.z; vec2 u=(o.xy+d.xy*s-vec2(0.,pr.z))/pr.xy+.5, gx=dFdx(u), gy=dFdy(u);
+  float a=1.-smoothstep(.95,.985,k); vec2 e=min(u,1.-u)*pr.xy; if(a<=0.||s<=0.||min(e.x,e.y)<=0.) discard;
+  for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec4 g=texture2D(g1,(vUv+vec2(float(i),float(j))*px/sub)*sub); if(g.z<17.||g.z>=17.6||abs(g.w-s)>.03*s) discard; }
+  vec3 c=vec3(0.); for(int i=0;i<4;i++){ vec2 q=i==0?vec2(.125,.375):i==1?vec2(-.375,.125):i==2?vec2(.375,-.125):vec2(-.125,-.375); q=u+gx*q.x+gy*q.y; c+=mix(texture2D(hang,q,-1.).rgb,texture2D(full,q).rgb,sharp)*.25; }
+  float air=smoothstep(.70,1.,k); c*=mix(vec3(.97,.93,.86),vec3(1.),air); c*=mix(mix(.72,1.,smoothstep(0.,.05,min(e.x,e.y))),1.,air);
+  gl_FragColor=vec4(grade(c),a);
 }`;
 
 let room_samples = 0; export const setSamples = n => { room_samples = n; };
@@ -380,6 +398,7 @@ export function makeRoom({ renderer, NOISE, FRAME, T, low }) {
   const last = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: comp, uniforms: C, depthTest: false, depthWrite: false })), sc = new THREE.Scene(), oc = new THREE.Camera(); last.frustumCulled = false; sc.add(last);
   const sm = new THREE.Mesh(last.geometry, new THREE.ShaderMaterial({ vertexShader: last.material.vertexShader, fragmentShader: smoothF, uniforms: { g0: { value: null }, px: C.px }, depthTest: false, depthWrite: false })), sc2 = new THREE.Scene(); sm.frustumCulled = false; sc2.add(sm);
   const S = { g0: { value: null }, g1: { value: null }, old: { value: null }, px: C.px, sub: C.sub, fresh: { value: 1 }, tanH: { value: TAN }, asp: C.asp, here: { value: new THREE.Matrix4() }, was: { value: new THREE.Matrix4() }, slid: { value: v3() } }, st = new THREE.Mesh(last.geometry, new THREE.ShaderMaterial({ vertexShader: last.material.vertexShader, fragmentShader: steadyF, uniforms: S, depthTest: false, depthWrite: false })), sc3 = new THREE.Scene(); st.frustumCulled = false; sc3.add(st);
+  const cr = new THREE.Mesh(last.geometry, new THREE.ShaderMaterial({ vertexShader: last.material.vertexShader, fragmentShader: crispF, uniforms: { ...C, hang: U.hang, full: U.full, sharp: U.sharp, pr: U.pr, tanH: S.tanH, here: S.here }, transparent: true, depthTest: false, depthWrite: false })), sc4 = new THREE.Scene(); cr.frustumCulled = false; sc4.add(cr);
   const JIT = [[0, -.167], [-.25, .167], [.25, -.389], [-.375, -.056], [.125, .278], [-.125, -.278], [.375, .056], [-.4375, .389]], seen = new THREE.Matrix4(); let past = [null, null], turn = 0, first1 = true;
   const mcam = new THREE.PerspectiveCamera(), flipM = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * .3575, 0, 0, 1, 0, 0, 0, 0, 1), corner = new THREE.Vector3(), nrm = new THREE.Matrix3(), blank = new THREE.DataTexture(new Uint8Array([20, 15, 14, 255]), 1, 1); blank.needsUpdate = true; mcam.matrixAutoUpdate = mcam.matrixWorldAutoUpdate = false;
   let P = null, W = 1, H = 1, scale = 1, G = null, out = null, raw = null, glassT = null, hang = null, dirty = true;
@@ -389,7 +408,7 @@ export function makeRoom({ renderer, NOISE, FRAME, T, low }) {
   }
   function hold() {                                 // its sheets are only kept while you are in the room
     if (!dirty && G) return; free(); dirty = false; G = new THREE.WebGLRenderTarget(W, H, { count: 2, samples: room_samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); G.textures[1].type = THREE.HalfFloatType; 
-    [out, raw] = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, minFilter: THREE.LinearFilter })); past = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter })); first1 = true; S.g0.value = raw.texture; glassT = new THREE.WebGLRenderTarget(Math.max(2, W * .6 | 0), Math.max(2, H * .6 | 0), { count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); glassT.textures[1].type = THREE.HalfFloatType; glassT.textures[1].minFilter = glassT.textures[1].magFilter = THREE.NearestFilter; glassT.scissorTest = true; hang = new THREE.WebGLRenderTarget(Math.max(2, W >> 1), Math.max(2, H >> 1), { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); U.hang.value = hang.texture; C.g0.value = G.textures[0]; C.g1.value = S.g1.value = G.textures[1]; C.px.value.set(1 / W, 1 / H);
+    [out, raw] = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, minFilter: THREE.LinearFilter })); past = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter })); first1 = true; S.g0.value = raw.texture; glassT = new THREE.WebGLRenderTarget(Math.max(2, W * .6 | 0), Math.max(2, H * .6 | 0), { count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); glassT.textures[1].type = THREE.HalfFloatType; glassT.textures[1].minFilter = glassT.textures[1].magFilter = THREE.NearestFilter; glassT.scissorTest = true; hang = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); U.hang.value = hang.texture; C.g0.value = G.textures[0]; C.g1.value = S.g1.value = G.textures[1]; C.px.value.set(1 / W, 1 / H);
   }
   function free() { api.drawn = false;  for (const t of [G, out, raw, glassT, hang, ...past]) t?.dispose(); past = [null, null]; G = out = raw = glassT = hang = null; dirty = true; }
   const q = v3(), spot = (o, x, y, z, r, s) => { q.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const d = -q.z; q.applyMatrix4(cam.projectionMatrix); d > .15 ? o.set(q.x * .5 + .5, q.y * .5 + .5, r / (2 * TAN * d), s) : o.set(0, 0, 1, 0); };
@@ -413,8 +432,8 @@ export function makeRoom({ renderer, NOISE, FRAME, T, low }) {
     { let x0 = 1, x1 = -1, y0 = 1, y1 = -1; const [tx, tz, ta, tb] = P.table, zc = cam.position.z - .1; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { corner.set(tx + sx * ta, .3575, Math.min(tz + sz * tb, zc)).project(cam); x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x); y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y); } x0 = Math.max(-1, x0); x1 = Math.min(1, x1); y0 = Math.max(-1, y0); y1 = Math.min(1, y1); U.mirror.value = blank;
       if (o > .02 && x1 > x0 && y1 > y0 && cam.position.z > tz - tb + .15) { const gw = glassT.width, gh = glassT.height; glassT.scissor.set(Math.floor((x0 * .5 + .5) * gw) - 2, Math.floor((y0 * .5 + .5) * gh) - 2, Math.ceil((x1 - x0) * .5 * gw) + 4, Math.ceil((y1 - y0) * .5 * gh) + 4); glassT.scissor.x = Math.max(0, glassT.scissor.x); glassT.scissor.y = Math.max(0, glassT.scissor.y);
         mcam.projectionMatrix.copy(cam.projectionMatrix); mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse); mcam.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, flipM); mcam.matrixWorld.copy(mcam.matrixWorldInverse).invert(); { const e = mcam.projectionMatrix.elements, c = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3595).applyMatrix4(mcam.matrixWorldInverse, nrm.getNormalMatrix(mcam.matrixWorldInverse)), v = new THREE.Vector4(c.normal.x, c.normal.y, c.normal.z, c.constant), q = new THREE.Vector4((Math.sign(v.x) + e[8]) / e[0], (Math.sign(v.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); v.multiplyScalar(2 / v.dot(q)); e[2] = v.x; e[6] = v.y; e[10] = v.z + 1; e[14] = v.w; } U.eye.value.y = 2 * .3575 - cam.position.y; U.clipY.value = .3595; renderer.setRenderTarget(glassT); renderer.clear(); renderer.render(scene, mcam); U.eye.value.copy(cam.position); U.clipY.value = -9; U.mirror.value = glassT.textures[0]; } U.res.value.set(w, h); }
-    renderer.setRenderTarget(G); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(raw); renderer.render(sc, oc); first1 = false; const [now, prev] = turn & 1 ? past : [past[1], past[0]]; S.old.value = prev.texture; renderer.setRenderTarget(now); renderer.render(sc3, oc); sm.material.uniforms.g0.value = now.texture; renderer.setRenderTarget(out); renderer.render(sc2, oc); renderer.autoClear = bg; return out.texture;
+    renderer.setRenderTarget(G); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(raw); renderer.render(sc, oc); first1 = false; const [now, prev] = turn & 1 ? past : [past[1], past[0]]; S.old.value = prev.texture; renderer.setRenderTarget(now); renderer.render(sc3, oc); sm.material.uniforms.g0.value = now.texture; renderer.setRenderTarget(out); renderer.render(sc2, oc); renderer.autoClear = false; renderer.render(sc4, oc); renderer.autoClear = bg; return out.texture;
   }
-  const ready = Promise.all([[scene, cam], [sc, oc], [sc2, oc], [sc3, oc]].map(([s, c]) => renderer.compileAsync(s, c)));
+  const ready = Promise.all([[scene, cam], [sc, oc], [sc2, oc], [sc3, oc], [sc4, oc]].map(([s, c]) => renderer.compileAsync(s, c)));
   const api = { wind: (x, y) => { petals.wind(x, y); play.wind(x, y); }, tick: (dt, k) => play.step(Math.min(dt, .05), cam, doors(k) * P.Wd * .955), pick: (x, y, k, fat) => play.pick(x, y, doors(k) * P.Wd * .955, fat), marks: k => play.marks(doors(k) * P.Wd * .955), play, get petals() { return petals; }, debug: Object.assign(api0, { solid, first }), ready, drawn: false, size, hold, free, render, write, get hang() { return hang; }, get live() { return !!G; }, get plan() { return P; } }; return api;
 }

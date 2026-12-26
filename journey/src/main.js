@@ -171,7 +171,9 @@ function bakePaper() {
 // quarter-size copy of the picture: the blur seen through the water
 const shrink = new THREE.Mesh(post.geometry, new THREE.ShaderMaterial({ vertexShader: post.material.vertexShader, uniforms: { scene: { value: null }, px: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
   fragmentShader: 'precision highp float; uniform sampler2D scene; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c=vec3(0.); for(int j=0;j<4;j++)for(int i=0;i<4;i++) c+=texture2D(scene,vUv+(vec2(float(i),float(j))-1.5)*px*2.).rgb; gl_FragColor=vec4(c/16.,1.); }' }));
-shrink.frustumCulled = false; const shrinkScene = new THREE.Scene(); shrinkScene.add(shrink); let small = null;
+shrink.frustumCulled = false; const shrinkScene = new THREE.Scene(); shrinkScene.add(shrink);
+const same = new THREE.Mesh(post.geometry, new THREE.ShaderMaterial({ vertexShader: post.material.vertexShader, uniforms: { scene: shrink.material.uniforms.scene }, depthTest: false, depthWrite: false, fragmentShader: 'precision highp float; uniform sampler2D scene; varying vec2 vUv; void main(){ gl_FragColor=vec4(texture2D(scene,vUv).rgb,1.); }' })), sameScene = new THREE.Scene(); same.frustumCulled = false; sameScene.add(same);       // a plain copy, for the hanging print
+ let small = null;
 let SAMPLES = 0;   // silhouettes are antialiased by their textures
 // Sharpness: the screen's own, up to 2x, within what a phone or a 4K screen can fill; quality drops further if the device is slow
 const touch = matchMedia('(pointer: coarse)').matches, BUDGET = touch ? 1.9e6 : 5e6;
@@ -264,10 +266,10 @@ function draw() {
   const near0 = !hall || j >= 0 || j > -.47;
   if ((!through || back) && near0) { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); }
   let page = rt.texture; post.material.uniforms.dust.value = hall && j < 0 ? .18 + .82 * smooth(clamp((j + .2) / .2, 0, 1)) : 1;
-  if (hall && j < 0) {                             // in the room: the living print hangs on the wall, drawn small while it is far away
+  if (hall && j < 0) {                             // in the room: the living print hangs on the wall, drawn at full size however far away it is
     hall.hold(); const k = 1 + j / ROOM;
-    if (near0) { shrink.material.uniforms.scene.value = rt.texture; renderer.setRenderTarget(hall.hang); renderer.render(shrinkScene, postCam); }
-    else if (!hall.drawn || !(hallTurn = !hallTurn)) { hall.drawn = true; const p = PX.value; PX.value *= .5; renderer.setRenderTarget(hall.hang); renderer.clear(); renderer.render(scene, camera); PX.value = p; }
+    if (near0) { shrink.material.uniforms.scene.value = rt.texture; renderer.setRenderTarget(hall.hang); renderer.render(sameScene, postCam); }
+    else if (!hall.drawn || !(hallTurn = !hallTurn)) { hall.drawn = true; renderer.setRenderTarget(hall.hang); renderer.clear(); renderer.render(scene, camera); }
     page = hall.render(k, state.wclock, rt.texture, near0 ? smooth(clamp((k - .54) / .10, 0, 1)) : 0, ease, calm, sunAt); post.material.uniforms.view.value.set(0, 0, 520 * asp * .9, 520 * .9).lerp(HOME.set(...at0), smooth(clamp((k - .8) / .2, 0, 1)));
   } else if (hall?.live && j > .5) hall.free();
   const nth = Math.min(places.length - 1, Math.floor(j - NEXT[0]));
