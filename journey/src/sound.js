@@ -122,6 +122,7 @@ export function orchestra(ctx) {
     snowfall(p, at) { const to = beside(p); puffOf('bandpass', 2600, 1200, .5, .20, .5, at, to, .03); puffOf('lowpass', 520, 150, .6, .50, .30, at + .85, to, .02); },
     slide(at) { puffOf('bandpass', 700, 1900, .5, .24, 1.0, at, beside(0), .35); puffOf('lowpass', 460, 110, .6, .62, .5, at + 1.15, beside(0), .02); puffOf('lowpass', 420, 120, .6, .34, .4, at + 1.42, beside(.2), .02); },
     flight(at) { TUNES[3].forEach((f, i) => pluck(f / 2, .24, at + i * .10)); flute(783.99, .05, .4, at + 1.0); flute(932.33, .05, .6, at + 1.4); chime(2, .034, at + .6); },
+    stroke(p, d, wait, at) { const to = beside(p); puffOf('bandpass', 1500, 850, .6, .55, d + .15, at + wait, to, d * .35); },      // one line of a poem
     press(p, v, at) { const to = beside(p); wood(92, .34 * v, .17, at, to); puffOf('lowpass', 460, 130, .7, .42 * v, .15, at, to, .003); puffOf('bandpass', 2300, 1300, .6, .05 * v, .14, at + .20, to, .03); },
     complete(at) { [293.66, 440, 587.33, 880].forEach((f, i) => pluck(f, .22, at + .15 + i * .13)); chime(4, .034, at + .75); },
     dim(p, at) { const to = beside(p); puffOf('lowpass', 900, 260, .5, .55, .9, at, to, .1); pluck(220, .16, at + .35); chime(1, .020, at + .9); },

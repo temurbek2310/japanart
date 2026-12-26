@@ -34,7 +34,7 @@ export function makeSeals({ order, tray, bar, slip, isOpen, wake, say, sound, ca
     el.remove(); flying = null; if (!isOpen() && !calm) bar.animate([{ rotate: '0deg' }, { rotate: '-2.5deg', offset: .3 }, { rotate: '1.4deg', offset: .65 }, { rotate: '0deg' }], { duration: 620, easing: 'ease-out' });
     wake(); say(held.length === order.length ? 'All four seals' : `Seal ${held.length} of ${order.length}`); if (fresh && held.length === order.length) sound.touch('complete'); if (isOpen()) show();
   }
-  return { get held() { return held; }, get wet() { return wet; },
+  return { get held() { return held; }, get wet() { return wet; }, get busy() { return !!flying; }, done: id => pressed.has(id),
     opened(v, after) { clearTimeout(timer); if (v && wet.length) timer = setTimeout(show, calm ? 50 : after); },
     // id: the landmark you are standing at, if any. Only a real stay counts, not a passage on the way back
     tick(id, dt) { if (id !== here) { here = id; stay = 0; } if (!id || pressed.has(id) || flying) return; stay += dt; if (stay > 1.3) press(id); } };

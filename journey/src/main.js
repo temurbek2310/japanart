@@ -1,4 +1,5 @@
 import { makeSeals } from './seals.js';
+import { makePoem } from './poem.js';
 import * as THREE from 'three';
 import { layerVert, layerFrag, birdVert, birdFrag, sprayVert, sprayFrag, leafVert, leafFrag, paperFrag, postFrag } from './shaders.js';
 import { drawPage, drawRoller } from './scrollart.js';
@@ -330,7 +331,7 @@ function follow(dt) {
   const goal = auto ? auto.y : want(), g = Math.max(Math.min(goal, ready), Math.min(state.j, goal)) - state.j, step = g * (1 - Math.exp(-dt * 3.4)); state.j += clamp(step, -PACE * (state.j > 1.1 ? 2.4 : 1.6) * dt, PACE * dt); if (Math.abs(g) < 2e-5 && goal <= ready) state.j = goal;
   if (state.j > END - .0015 && state.hold === null) { state.j = 0; auto = null; held = whereIs(0); scrollTo(0, held * room()); }              // full circle: the print again, ready for another round
   if (Math.abs(state.j) > .01) { if (state.at && !state.out) leave(); state.wanderTo = 0; }
-  root.classList.toggle('gone', state.j > .02); const stop = Math.round(state.j), spot = stop && state.j > stop - .10 && state.j < stop + .07 ? ORDER[stop - 1] : ''; root.classList.toggle('there', !!spot); seals?.tick(!auto || Math.round(auto.to) === stop ? spot : '', dt);
+  root.classList.toggle('gone', state.j > .02); const stop = Math.round(state.j), spot = stop && state.j > stop - .10 && state.j < stop + .07 ? ORDER[stop - 1] : ''; root.classList.toggle('there', !!spot); { const s = !auto || Math.round(auto.to) === stop ? spot : '', first = seals && s && !seals.done(s); seals?.tick(s, dt); poem?.tick(s, dt, first || seals?.busy ? 9 : 1.1); }
   if (spot && spot !== card) { card = spot; const [a, b, c, d] = NAMES[spot]; $('name').innerHTML = `<b lang="ja">${a}</b><u lang="ja">${b}</u><span>${c}<br>${d}</span>`; }
   const rest = !auto && stop > 0 && stop < END && Math.abs(state.j - stop) < .025; const down = seated(); hint.firstChild.data = down ? 'Scroll to stand up' : state.j > .5 ? 'Scroll to go on' : state.j < -.5 ? 'Scroll to open the doors' : 'Scroll to enter'; hint.style.opacity = Math.abs(state.j) < .03 || state.j < .03 - ROOM || rest || down ? '' : 0; root.classList.toggle('hall', state.j < -.02);
   const away = Math.abs(state.j) > .02; const inside = state.j < -.02 && state.j > -.74; if (away !== wasAway || inside !== wasIn) { wasAway = away; wasIn = inside; label(); placeScroll(); }
@@ -388,7 +389,7 @@ function dress() {
   bar.style.setProperty('--rod', c[1]); page.style.backgroundImage = c[0]; rollT.style.backgroundImage = isSmall ? 'none' : c[1]; rollB.style.setProperty('--art', c[2]);
 }
 function cordOnly(c) { const o = document.createElement('canvas'), s = c.width / 138; o.width = 44 * s; o.height = c.height; const g = o.getContext('2d'); g.drawImage(c, -49 * s, 0); g.globalCompositeOperation = 'destination-in'; const f = g.createLinearGradient(0, 0, o.width, 0); f.addColorStop(0, 'transparent'); f.addColorStop(.10, '#000'); f.addColorStop(.86, '#000'); f.addColorStop(1, 'transparent'); g.fillStyle = f; g.fillRect(0, 0, o.width, o.height); return o; }       // the middle of the roll: cord and tassel
-let scrubbing = false, open = false, seals = null, told;
+let scrubbing = false, open = false, seals = null, poem = null, told;
 const showTip = el => {
   tip.classList.toggle('show', !!el); if (!el) return;
   tip.textContent = open ? 'Close scroll' : 'Open scroll';
@@ -445,6 +446,7 @@ addEventListener('keydown', e => {
   if (k === 'm') setSound(); if (k === '+' || k === '=') setVolume(1); if (k === '-' || k === '_') setVolume(-1); if (k === 'f') setFull(); if (k === 'v') setView();
 });
 addEventListener('pointermove', wake);
+poem = makePoem({ box: $('poem'), calm, sound: (p, d, t) => sound.touch('stroke', p, d, t) });
 seals = makeSeals({ order: ORDER, tray: $('seals'), bar, slip: $('name'), isOpen: () => open, wake, sound, calm, names: NAMES, say: t => { tip.textContent = t; tip.style.top = open ? bar.offsetHeight - 32 + 'px' : isSmall ? '32px' : '296px'; tip.classList.add('show', 'told'); clearTimeout(told); told = setTimeout(() => { tip.classList.remove('told'); showTip(null); }, 2400); } });
 // moving the cursor, or a finger, stirs the air among the petals
 const stir = e => { const p = e.touches ? e.touches[0] : e; const who = p && (state.j < 0 ? hall : places[Math.round(state.j) - 1]?.play); who?.wind((p.clientX * 2 - vw) / vh, 1 - p.clientY * 2 / vh); };
