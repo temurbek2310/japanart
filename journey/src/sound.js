@@ -1,4 +1,5 @@
 // Wind, water and a temple bell, all made here from noise and sine waves: no recordings, nothing to download.
+import { meow } from './meow.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k;
 
 // How each part of the journey sounds: [how far, wind, how bright the wind is, falling water, lapping water]
@@ -102,6 +103,9 @@ export function orchestra(ctx) {
   // a purr: soft low noise, fluttering, breathing in and out
   const purrG = gain(0, paint), breathe = gain(.75, purrG), flut = gain(.5, breathe), pl = ctx.createOscillator(), pb = ctx.createOscillator(); pl.type = 'sawtooth'; pl.frequency.value = 25; pl.connect(gain(.5, flut.gain)); pb.frequency.value = .55; pb.connect(gain(.25, breathe.gain)); pl.start(); pb.start(); noise(.7, 4).connect(filter('lowpass', 330, .7, flut)); noise(1, 1).connect(filter('bandpass', 620, 1, gain(.35, flut)));
   const purr = (v, now = ctx.currentTime) => purrG.gain.setTargetAtTime(v * .36, now, .35);
+  // the cat's three meows are worked out once, in quiet moments, and take turns
+  const voices = []; let moods = 0; const voice = n => { if (!voices[n]) { const d = meow(32000, n); voices[n] = ctx.createBuffer(1, d.length, 32000); voices[n].copyToChannel(d, 0); } return voices[n]; };
+  if (ctx.resume && !(window.OfflineAudioContext && ctx instanceof OfflineAudioContext)) [0, 1, 2].forEach(n => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => voice(n)), 2500 + n * 900));
   const touch = {
     sit(p, at) { const to = beside(p); puffOf('bandpass', 1300, 500, .5, .22, .55, at + .7, to, .22); puffOf('lowpass', 420, 150, .6, .85, .42, at + 1.55, to, .05); puffOf('bandpass', 1900, 900, .6, .09, .35, at + 1.62, to, .06); },
     stand(at) { puffOf('bandpass', 700, 1500, .5, .17, .5, at + .05, beside(0), .16); },
@@ -127,7 +131,7 @@ export function orchestra(ctx) {
     complete(at) { [293.66, 440, 587.33, 880].forEach((f, i) => pluck(f, .22, at + .15 + i * .13)); chime(4, .034, at + .75); },
     dim(p, at) { const to = beside(p); puffOf('lowpass', 900, 260, .5, .55, .9, at, to, .1); pluck(220, .16, at + .35); chime(1, .020, at + .9); },
     season(n, at) { puffOf('bandpass', 700, 1500, .4, .20, 2.4, at, beside(-.5), 1.0); TUNES[n].slice(0, 3).forEach((f, i) => pluck(f, .26 - .03 * i, at + .35 + i * .42)); chime(n === 3 ? 3 : 2, .036, at + 1.7); },
-    mew(p, at) { const g = gain(0, beside(p, 2.2)), f1 = filter('bandpass', 1050, 2.2, g), f2 = filter('bandpass', 2300, 3, gain(.4, g)), o = ctx.createOscillator(); o.type = 'sawtooth'; for (const [t, f] of [[0, 480], [.10, 640], [.24, 690], [.48, 510]]) t ? o.frequency.linearRampToValueAtTime(f, at + t) : o.frequency.setValueAtTime(f, at); f1.frequency.setValueAtTime(700, at); f1.frequency.linearRampToValueAtTime(1350, at + .2); f1.frequency.linearRampToValueAtTime(760, at + .48); g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(.13, at + .09); g.gain.linearRampToValueAtTime(.09, at + .3); g.gain.linearRampToValueAtTime(.0001, at + .5); o.connect(f1); o.connect(f2); o.start(at); o.stop(at + .55); },
+    mew(p, at) { const b = ctx.createBufferSource(), g = gain(.13, beside(p, 2.2)); b.buffer = voice(moods++ % 3); b.playbackRate.value = .96 + .08 * Math.random(); b.connect(g); b.start(at); },
     clink(up, at) { wood(up ? 1240 : 980, .05, .30, at); wood(up ? 2150 : 1720, .025, .22, at + .01); if (!up) wood(190, .22, .12, at); },
     pour(p, at) { const to = beside(p, 2.6); puffOf('bandpass', 620, 1250, 1.6, .42, 2.25, at, to, .12); puffOf('highpass', 2600, 3400, .4, .035, 2.1, at + .05, to, .2); for (let i = 0; i < 16; i++) { const t = at + .1 + i * .125 + Math.random() * .06, f = mix(480, 1050, i / 16) * (.9 + .25 * Math.random()), o = ctx.createOscillator(), g = gain(0, to); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.45, t + .06); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.06, t + .008); g.gain.exponentialRampToValueAtTime(.0002, t + .09); o.connect(g); o.start(t); o.stop(t + .1); } },
     stop(p, open, at) { const to = beside(p, .5); wood(open ? 148 : 128, open ? .30 : .42, .20, at, to); wood(open ? 395 : 340, open ? .10 : .16, .09, at + .004, to); puffOf('lowpass', 500, 160, .5, open ? .22 : .34, .14, at, to, .004); if (!open) wood(132, .12, .14, at + .085, to); },
